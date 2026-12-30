@@ -490,11 +490,6 @@ with tab4:
                   "bar": {
                       "color": "#2563eb" if pred == "Hamilton" else "#f97316"
                   },
-                  "steps": [
-                      {"range":, "color": "#f1f5f9"},
-                      {"range":, "color": "#e2e8f0"},
-                      {"range":, "color": "#dbeafe"},
-                  ],
               },
           )
       )
