@@ -343,6 +343,15 @@ def train_models(df, feature_cols):
     }
 
 
+def pct(p):
+    """Persentase untuk ditampilkan: tidak pernah menulis 0% atau 100% mutlak."""
+    if p > 0.99:
+        return ">99%"
+    if p < 0.01:
+        return "<1%"
+    return f"{p:.1%}"
+
+
 def predict_table(model, X):
     """Label prediksi + probabilitas dengan urutan kolom [Hamilton, Madison]."""
     classes = list(model.classes_)
@@ -741,9 +750,11 @@ with tab4:
                 fig = go.Figure(
                     go.Indicator(
                         mode="gauge+number",
-                        value=confidence,
-                        number=dict(suffix="%", valueformat=".1f", font=dict(size=40)),
-                        title=dict(text=f"Mirip Gaya <b>{label.upper()}</b> ({confidence:.1f}%)",
+                        value=min(confidence, 99.0),
+                        number=dict(prefix=">" if confidence > 99 else "", suffix="%",
+                                    valueformat=".0f" if confidence > 99 else ".1f",
+                                    font=dict(size=40)),
+                        title=dict(text=f"Mirip Gaya <b>{label.upper()}</b> ({pct(confidence / 100)})",
                                    font=dict(family=SERIF, size=22, color=COLORS[label])),
                         gauge=dict(
                             axis=dict(range=[0, 100], tickvals=[0, 25, 50, 75, 100]),
@@ -767,7 +778,7 @@ with tab4:
                     unsafe_allow_html=True,
                 )
                 st.caption(
-                    f"SVM Linear • Hamilton {prob[0, 0]:.1%} • Madison {prob[0, 1]:.1%} • "
+                    f"SVM Linear • Hamilton {pct(prob[0, 0])} • Madison {pct(prob[0, 1])} • "
                     f"{len(tokens)} kata, {matched} di antaranya kata tugas."
                 )
                 if len(tokens) < 500:
