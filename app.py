@@ -1,8 +1,9 @@
-"""Forensik Gaya Bahasa - dashboard authorship attribution The Federalist Papers.
+"""Forensik Gaya Bahasa (Authorship Attribution) - The Federalist Papers
 
-Jalankan:  streamlit run app.py   (fedPapers85.csv satu folder dengan app.py)
+Aplikasi Machine Learning berbasis Python untuk klasifikasi penulis dokumen.
 """
 
+import base64
 import re
 import warnings
 from pathlib import Path
@@ -31,7 +32,7 @@ warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
 # KONFIGURASI & WARNA
 # ============================================================
 st.set_page_config(
-    page_title="Forensik Gaya Bahasa",
+    page_title="221B Baker Street | Forensik Gaya Bahasa",
     page_icon="🕵️",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -40,52 +41,193 @@ st.set_page_config(
 DATA_PATH = Path(__file__).parent / "fedPapers85.csv"
 LABELS = ["Hamilton", "Madison"]
 DISPUTED = "Sengketa"
-COLORS = {"Hamilton": "#1d4ed8", "Madison": "#ea580c", DISPUTED: "#7e22ce"}
-INK = "#0f172a"
+
+# Palet Baker Street
+PARCHMENT, PARCHMENT_DARK, CARD = "#F6F1E7", "#EFE7D6", "#FBF7EE"
+MAHOGANY, INK, CRIMSON, GOLD = "#2C1E16", "#1A1412", "#8B1E1E", "#B48A3E"
+COLORS = {"Hamilton": "#1E3A5F", "Madison": "#9A3412", DISPUTED: "#15803D"}
 PLOT_CONFIG = {"displayModeBar": False}
 
-st.markdown(
-    """
+SERIF = "'Playfair Display', Georgia, 'Times New Roman', serif"
+BODY = "'Merriweather', Georgia, serif"
+TYPEWRITER = "'Courier Prime', 'IBM Plex Mono', 'Courier New', monospace"
+
+CSS = """
 <style>
-.stApp { background: #f8fafc; }
-.block-container { padding-top: 2.6rem; padding-bottom: 1rem; max-width: 1400px; }
-.hero { background: #0f172a; border-left: 10px solid #facc15; border-radius: 14px;
-        padding: 0.8rem 1.4rem; margin-bottom: 0.6rem; }
-.hero .tag { color: #facc15; font-size: 0.75rem; font-weight: 800; letter-spacing: 2px; }
-.hero .title { color: #ffffff; font-size: 1.65rem; font-weight: 800; line-height: 1.25; }
-.cue { background: #fef9c3; border: 2px solid #facc15; border-radius: 12px;
-       padding: 0.55rem 1rem; margin: 0.2rem 0 0.7rem 0; color: #0f172a;
-       font-size: 1.05rem; display: flex; gap: 0.8rem; align-items: center; }
-.cue .time { background: #0f172a; color: #facc15; border-radius: 999px; font-weight: 800;
-             padding: 0.15rem 0.8rem; white-space: nowrap; font-size: 0.85rem; }
+@import url('https://fonts.googleapis.com/css2?family=Courier+Prime:wght@400;700&family=Merriweather:wght@400;700&family=Playfair+Display:wght@700;800&display=swap');
+
+.stApp {
+  background-color: #F6F1E7;
+  background-image:
+    radial-gradient(ellipse at center, transparent 60%, rgba(91, 62, 30, 0.13) 100%),
+    repeating-linear-gradient(0deg, rgba(91, 62, 30, 0.028) 0 1px, transparent 1px 4px);
+  color: #1A1412;
+}
+header[data-testid="stHeader"] { background: transparent; }
+.block-container { padding-top: 2.4rem; padding-bottom: 1rem; max-width: 1400px; }
+
+/* HERO */
+.hero { display: flex; align-items: center; justify-content: space-between; gap: 1rem;
+  background: linear-gradient(100deg, #1d130e, #2C1E16 55%, #45301f);
+  border: 6px double #B48A3E; border-radius: 6px; padding: 0.4rem 1.4rem;
+  margin-bottom: 0.6rem; box-shadow: 0 8px 20px rgba(44, 30, 22, 0.28); }
+.hero .file { font-family: __TYPE__; color: #E5C579; font-size: 0.82rem;
+  font-weight: 700; letter-spacing: 3px; }
+.hero .title { font-family: __SERIF__; color: #FBF7EE; font-size: 1.85rem;
+  font-weight: 800; line-height: 1.2; }
+.hero .sub { font-family: __BODY__; color: #EFE7D6; font-size: 0.88rem; }
+.hero img { height: 90px; flex: none; }
+
+/* CUE CARD: catatan detektif */
+.cue { display: flex; gap: 0.9rem; align-items: center; background: #EFE7D6;
+  border: 1px solid #B48A3E; border-left: 8px solid #8B1E1E; border-radius: 4px;
+  padding: 0.5rem 1rem; margin: 0.2rem 0 0.7rem 0; color: #1A1412;
+  font-family: __BODY__; font-size: 1rem; box-shadow: 2px 3px 0 rgba(44, 30, 22, 0.12); }
+.cue .time { font-family: __TYPE__; font-weight: 700; white-space: nowrap; color: #8B1E1E;
+  border: 2px solid #8B1E1E; padding: 0.1rem 0.6rem; transform: rotate(-2deg); }
+.cue .text { flex: 1; }
+.cue img { height: 62px; flex: none; margin: -6px 0; }
+
+/* EVIDENCE CARDS */
 .cards { display: flex; gap: 0.7rem; margin-bottom: 0.7rem; flex-wrap: wrap; }
-.card { flex: 1; min-width: 150px; background: #ffffff; border: 1px solid #cbd5e1;
-        border-top: 5px solid var(--accent); border-radius: 12px; padding: 0.5rem 0.9rem; }
-.card .label { color: #475569; font-size: 0.75rem; font-weight: 700;
-               text-transform: uppercase; letter-spacing: 0.5px; }
-.card .value { color: #0f172a; font-size: 1.75rem; font-weight: 800; line-height: 1.2; }
-.card .note { color: #475569; font-size: 0.8rem; }
-.verdict { border-radius: 12px; padding: 0.7rem 1rem; color: #ffffff; font-weight: 600; }
-.verdict b { font-size: 1.15rem; }
-.stTabs [data-baseweb="tab-list"] { gap: 6px; background: #e2e8f0; padding: 6px;
-                                    border-radius: 12px; }
-.stTabs [data-baseweb="tab"], .stTabs [data-testid="stTab"] {
-    height: 44px; border-radius: 8px; padding: 0 18px; }
-.stTabs [data-baseweb="tab"] p { font-size: 1rem; font-weight: 700; }
-.stTabs [aria-selected="true"] { background: #0f172a !important; }
-.stTabs [aria-selected="true"] p { color: #ffffff !important; }
+.card { flex: 1; min-width: 150px; background: #FBF7EE; border: 4px double #2C1E16;
+  border-radius: 3px; padding: 0.35rem 0.8rem 0.45rem; text-align: center;
+  box-shadow: 3px 4px 0 rgba(44, 30, 22, 0.14); }
+.card .label { font-family: __TYPE__; font-size: 0.8rem; font-weight: 700; color: #1A1412;
+  text-transform: uppercase; border-bottom: 2px solid var(--accent); padding-bottom: 2px; }
+.card .value { font-family: __SERIF__; font-size: 1.85rem; font-weight: 800;
+  color: var(--accent); line-height: 1.25; }
+.card .note { font-family: __TYPE__; font-size: 0.8rem; color: #3d2f26; }
+
+/* VERDICT & SEGEL */
+.verdict { border: 5px double #EFE7D6; outline: 2px solid var(--v); background: var(--v);
+  border-radius: 3px; padding: 0.6rem 1rem; color: #FBF7EE; font-family: __BODY__; }
+.verdict b { font-family: __SERIF__; font-size: 1.2rem; }
+.sealrow { display: flex; align-items: center; justify-content: center; gap: 1.2rem; }
+.sealrow img { height: 68px; }
+
+/* TAB: map arsip */
+.stTabs [data-baseweb="tab-list"], .stTabs [role="tablist"] { gap: 6px;
+  border-bottom: 4px solid #2C1E16; }
+.stTabs [data-baseweb="tab"], .stTabs [data-testid="stTab"] { height: 44px;
+  padding: 0 12px; background: #EFE7D6; border: 1px solid #B48A3E; border-bottom: none;
+  border-radius: 10px 10px 0 0; }
+.stTabs [data-baseweb="tab"] p, .stTabs [data-testid="stTab"] p {
+  font-family: __TYPE__; font-size: 0.94rem; font-weight: 700; color: #1A1412; }
+.stTabs [aria-selected="true"] { background: #2C1E16 !important; }
+.stTabs [aria-selected="true"] p { color: #F3DFAE !important; }
+.stTabs [data-baseweb="tab-highlight"] { background: #8B1E1E; }
+
+/* BINGKAI GRAFIK & WIDGET */
+[data-testid="stPlotlyChart"] { background: #FBF7EE; border-radius: 2px;
+  box-shadow: 0 0 0 1px #B48A3E, 0 0 0 3px #FBF7EE, 0 0 0 4px #B48A3E; }
+[data-testid="stWidgetLabel"] p { font-family: __TYPE__; font-weight: 700; color: #1A1412; }
+[data-testid="stCaptionContainer"], [data-testid="stCaptionContainer"] p { opacity: 1 !important; }
+[data-testid="stCaptionContainer"] p { color: #3d2f26; font-family: __TYPE__; }
+.stTextArea textarea { font-family: __TYPE__; font-size: 0.98rem; background: #FBF7EE;
+  color: #1A1412; }
+.stButton button { border: 3px double #F3DFAE; border-radius: 3px; }
+.stButton button p { font-family: __TYPE__; font-weight: 700; letter-spacing: 1px; }
+[data-testid="stExpander"] { background: #FBF7EE; }
 </style>
-""",
+"""
+st.markdown(
+    CSS.replace("__SERIF__", SERIF).replace("__BODY__", BODY).replace("__TYPE__", TYPEWRITER),
     unsafe_allow_html=True,
 )
 
 
 # ============================================================
+# ILUSTRASI SVG (tertanam di kode, tanpa file atau link gambar)
+# ============================================================
+def svg_img(svg, alt):
+    data = base64.b64encode(svg.encode("utf-8")).decode("ascii")
+    return f'<img alt="{alt}" src="data:image/svg+xml;base64,{data}">'
+
+
+HOLMES_SVG = """
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
+  <circle cx="135" cy="112" r="106" fill="#B48A3E" opacity="0.28"/>
+  <circle cx="135" cy="112" r="106" fill="none" stroke="#E5C579" stroke-width="3"/>
+  <circle cx="135" cy="112" r="97" fill="none" stroke="#E5C579" stroke-width="1"/>
+  <g fill="#F3E6C4">
+    <!-- mantel Inverness -->
+    <path d="M38 236 C44 196 70 176 103 166 L112 150 L160 158 L158 172
+             C190 180 214 200 222 236 Z"/>
+    <!-- kepala menghadap kanan: dahi, hidung, bibir, dagu -->
+    <path d="M100 82 L174 80 C176 90 175 96 178 101 L196 125 C197 129 192 131 182 131
+             L181 138 L175 141 L180 146 L174 150 C178 162 170 169 160 168
+             L134 164 L128 178 L102 170 C106 150 96 138 92 122 C88 104 92 90 100 82 Z"/>
+    <!-- topi deerstalker: kubah, lidah depan dan belakang, pita atas -->
+    <path d="M88 90 C88 44 118 30 142 31 C172 32 184 56 182 84 Z"/>
+    <path d="M176 70 C196 72 212 82 220 94 C204 92 190 90 178 86 Z"/>
+    <path d="M94 72 C76 78 64 92 58 108 C72 100 84 96 96 93 Z"/>
+    <path d="M140 32 C128 14 112 18 116 28 C120 36 134 34 140 32
+             C148 14 166 16 163 27 C160 35 148 34 140 32 Z"/>
+  </g>
+  <g fill="none" stroke="#2C1E16" stroke-width="3" stroke-linecap="round">
+    <path d="M89 90 C116 80 150 78 182 84"/>
+    <path d="M140 32 C134 46 132 62 134 80"/>
+    <path d="M110 86 L106 126 C114 134 126 130 128 120 L130 82"/>
+    <path d="M165 108 L175 107"/>
+    <path d="M104 170 L140 188 L158 172"/>
+    <path d="M140 188 L134 236"/>
+  </g>
+  <!-- pipa calabash -->
+  <path d="M176 144 C196 148 196 176 214 178 C224 179 230 172 230 162" fill="none"
+        stroke="#B48A3E" stroke-width="8" stroke-linecap="round"/>
+  <path d="M219 146 L243 146 L239 166 C236 172 226 172 223 166 Z" fill="#B48A3E"/>
+  <path d="M231 138 C222 126 242 120 232 106 C226 96 238 90 240 82" fill="none"
+        stroke="#F3E6C4" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+  <!-- kaca pembesar -->
+  <circle cx="252" cy="198" r="24" fill="#FBF7EE" fill-opacity="0.18"
+          stroke="#E5C579" stroke-width="7"/>
+  <path d="M236 217 L214 236" stroke="#E5C579" stroke-width="10" stroke-linecap="round"/>
+  <path d="M242 188 C246 182 254 181 258 183" fill="none" stroke="#FBF7EE"
+        stroke-width="3" stroke-linecap="round"/>
+</svg>
+"""
+
+
+def stamp_svg(title, subtitle, color):
+    size = 30 if len(title) <= 11 else 24
+    return f"""
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 270 110">
+  <g transform="rotate(-6 135 55)" fill="none" stroke="{color}">
+    <rect x="12" y="18" width="246" height="74" rx="8" stroke-width="5"/>
+    <rect x="19" y="25" width="232" height="60" rx="4" stroke-width="1.5"/>
+    <g fill="{color}" stroke="none" text-anchor="middle" font-weight="bold"
+       font-family="Courier Prime, Courier New, monospace">
+      <text x="135" y="58" font-size="{size}">{title}</text>
+      <text x="135" y="78" font-size="13">{subtitle}</text>
+    </g>
+  </g>
+</svg>
+"""
+
+
+def seal_svg(letter):
+    bumps = "".join(
+        f'<circle cx="{60 + 44 * np.cos(a):.1f}" cy="{60 + 44 * np.sin(a):.1f}" r="11"/>'
+        for a in np.linspace(0, 2 * np.pi, 18, endpoint=False)
+    )
+    return f"""
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120">
+  <g fill="#8B1E1E">{bumps}<circle cx="60" cy="60" r="46"/></g>
+  <circle cx="60" cy="60" r="35" fill="#7a1818" stroke="#c4544a" stroke-width="3"/>
+  <text x="60" y="77" text-anchor="middle" font-size="50" font-weight="bold"
+        font-family="Georgia, serif" fill="#F0C9B8">{letter}</text>
+</svg>
+"""
+
+
+# ============================================================
 # KOMPONEN UI
 # ============================================================
-def cue(time_label, text):
+def cue(time_label, text, extra=""):
     st.markdown(
-        f'<div class="cue"><span class="time">⏱ {time_label}</span><span>{text}</span></div>',
+        f'<div class="cue"><span class="time">{time_label}</span>'
+        f'<span class="text">{text}</span>{extra}</div>',
         unsafe_allow_html=True,
     )
 
@@ -103,15 +245,17 @@ def cards(items):
 def style_fig(fig, height, title):
     fig.update_layout(
         height=height,
-        title=dict(text=title, x=0, font=dict(size=17, color=INK)),
+        title=dict(text=title, x=0.02, font=dict(family=SERIF, size=18, color=INK)),
         margin=dict(t=75, b=50, l=65, r=15),
-        paper_bgcolor="#ffffff",
-        plot_bgcolor="#ffffff",
-        font=dict(color=INK, size=13),
+        paper_bgcolor="rgba(0,0,0,0)",
+        plot_bgcolor="rgba(0,0,0,0)",
+        font=dict(family=TYPEWRITER, color=INK, size=13),
         legend=dict(orientation="h", y=1.02, yanchor="bottom", x=0, title_text=""),
+        hoverlabel=dict(bgcolor=CARD, font=dict(family=TYPEWRITER, color=INK)),
     )
-    fig.update_xaxes(automargin=True)
-    fig.update_yaxes(automargin=True)
+    grid = "rgba(44,30,22,0.14)"
+    fig.update_xaxes(automargin=True, gridcolor=grid, zerolinecolor=GOLD)
+    fig.update_yaxes(automargin=True, gridcolor=grid, zerolinecolor=GOLD)
     return fig
 
 
@@ -267,8 +411,12 @@ disp_ham = int((disp_pred == "Hamilton").sum())
 # HEADER & TAB
 # ============================================================
 st.markdown(
-    '<div class="hero"><div class="tag">🕵️ BERKAS KASUS • THE FEDERALIST PAPERS</div>'
-    '<div class="title">Siapa penulis asli esai anonim ini?</div></div>',
+    '<div class="hero"><div>'
+    f'<div class="file">CASE FILE NO. {len(df)} • 221B BAKER STREET</div>'
+    '<div class="title">The Adventure of the Anonymous Author</div>'
+    '<div class="sub">The Federalist Papers: siapa penulis asli esai tanpa nama?</div></div>'
+    f'{svg_img(HOLMES_SVG, "Siluet detektif bertopi deerstalker dengan pipa dan kaca pembesar")}'
+    "</div>",
     unsafe_allow_html=True,
 )
 
@@ -290,11 +438,11 @@ with tab1:
     )
     cards(
         [
-            ("Total berkas", len(df), "esai dalam dataset", INK),
-            ("Tersangka 1", n_ham, "esai Hamilton", COLORS["Hamilton"]),
-            ("Tersangka 2", n_mad, "esai Madison", COLORS["Madison"]),
-            ("Disengketakan", n_disp, "target investigasi", COLORS[DISPUTED]),
-            ("Sidik jari", len(feature_cols), "kata tugas", "#facc15"),
+            (f"Dossier No. {len(df)}", len(df), "total berkas esai", MAHOGANY),
+            ("Suspect A: Hamilton", n_ham, "esai berlabel", COLORS["Hamilton"]),
+            ("Suspect B: Madison", n_mad, "esai berlabel", COLORS["Madison"]),
+            ("Mystery Files", n_disp, "esai sengketa", COLORS[DISPUTED]),
+            ("Fingerprints", len(feature_cols), "kata tugas", CRIMSON),
         ]
     )
 
@@ -349,7 +497,7 @@ with tab1:
             hover_name="Dokumen", color_discrete_map=COLORS,
             symbol_map={"Hamilton": "circle", "Madison": "square", DISPUTED: "diamond"},
         )
-        fig.update_traces(marker=dict(size=11, opacity=0.85, line=dict(width=1, color="white")))
+        fig.update_traces(marker=dict(size=11, opacity=0.85, line=dict(width=1, color=CARD)))
         fig.update_traces(marker=dict(size=16, line=dict(width=2, color=INK)),
                           selector=dict(name=DISPUTED))
         fig.update_xaxes(title=f"PC1 ({M['explained'][0]:.0%} variasi)")
@@ -366,12 +514,12 @@ with tab2:
     )
     cards(
         [
-            ("Accuracy", f"{best_res['accuracy']:.1%}", f"{best}, data uji", INK),
-            ("Precision", f"{best_res['precision']:.1%}", "rata-rata tertimbang", INK),
-            ("Recall", f"{best_res['recall']:.1%}", "rata-rata tertimbang", INK),
-            ("F1-Score", f"{best_res['f1']:.1%}", f"macro F1: {best_res['macro_f1']:.1%}", INK),
+            ("Accuracy", f"{best_res['accuracy']:.1%}", f"{best}, data uji", MAHOGANY),
+            ("Precision", f"{best_res['precision']:.1%}", "rata-rata tertimbang", MAHOGANY),
+            ("Recall", f"{best_res['recall']:.1%}", "rata-rata tertimbang", MAHOGANY),
+            ("F1-Score", f"{best_res['f1']:.1%}", f"macro F1: {best_res['macro_f1']:.1%}", MAHOGANY),
             ("CV macro F1", f"{best_res['cv_mean']:.1%}",
-             f"5 fold, ± {best_res['cv_std']:.1%}", "#facc15"),
+             f"5 fold, ± {best_res['cv_std']:.1%}", CRIMSON),
         ]
     )
 
@@ -386,21 +534,21 @@ with tab2:
         )
         fig = px.bar(
             comp, x="Algoritma", y="Skor", color="Metrik", barmode="group",
-            text="Skor", color_discrete_sequence=["#94a3b8", INK],
+            text="Skor", color_discrete_sequence=[GOLD, MAHOGANY],
         )
         fig.update_traces(texttemplate="%{text:.1f}%", textposition="outside")
-        fig.add_hline(y=baseline * 100, line_dash="dash", line_color="#dc2626")
+        fig.add_hline(y=baseline * 100, line_dash="dash", line_color=CRIMSON)
         fig.update_yaxes(range=[0, 115], title="%")
         fig.update_xaxes(title="")
         show(style_fig(fig, 340, "Adu performa"))
-        st.caption(f"Garis merah: akurasi jika selalu menebak Hamilton ({baseline:.1%}).")
+        st.caption(f"Garis crimson: akurasi jika selalu menebak Hamilton ({baseline:.1%}).")
 
     with c2:
         cm = best_res["cm"]
         fig = go.Figure(
             go.Heatmap(
                 z=cm, x=LABELS, y=LABELS, text=cm, texttemplate="<b>%{text}</b>",
-                textfont=dict(size=28), colorscale=[[0, "#f1f5f9"], [1, "#1e3a8a"]],
+                textfont=dict(size=28), colorscale=[[0, PARCHMENT_DARK], [1, MAHOGANY]],
                 showscale=False, xgap=4, ygap=4,
                 hovertemplate="Asli %{y}, ditebak %{x}: %{z}<extra></extra>",
             )
@@ -438,14 +586,14 @@ with tab2:
         and best_res["macro_f1"] >= 0.85
         and best_res["accuracy"] > baseline
     )
-    color = "#166534" if good else "#9a3412"
+    color = COLORS[DISPUTED] if good else CRIMSON
     headline = (
         "✅ Is it good enough? YA, sebagai alat penyaring awal."
         if good
         else "⚠️ Is it good enough? BELUM meyakinkan."
     )
     st.markdown(
-        f'<div class="verdict" style="background:{color}"><b>{headline}</b><br>'
+        f'<div class="verdict" style="--v:{color}"><b>{headline}</b><br>'
         f"Salah tebak {errors} dari {M['n_test']} esai uji. Data uji kecil (1 esai = "
         f"{1 / M['n_test']:.1%} akurasi), jadi bukan bukti hukum yang berdiri sendiri.</div>",
         unsafe_allow_html=True,
@@ -464,7 +612,12 @@ with tab3:
             "Studi klasik Mosteller &amp; Wallace condong ke Madison untuk semua esai sengketa, "
             "jadi hasil Hamilton perlu dibahas sebagai perbedaan."
         )
-    cue("3:00–4:00", story)
+    if disp_ham == 0:
+        stamp = stamp_svg("CASE SOLVED", f"{disp_mad}/{n_disp} MADISON", CRIMSON)
+    else:
+        stamp = stamp_svg("PERLU DITINJAU", f"{disp_mad} MADISON / {disp_ham} HAMILTON", CRIMSON)
+    seal = svg_img(seal_svg("M" if disp_mad >= disp_ham else "H"), "Segel lilin")
+    cue("3:00–4:00", story, svg_img(stamp, "Stempel hasil investigasi") + seal)
 
     agree = int((disp_pred == other_pred).sum())
     cards(
@@ -472,8 +625,8 @@ with tab3:
             ("Mirip Madison", disp_mad, f"dari {n_disp} esai", COLORS["Madison"]),
             ("Mirip Hamilton", disp_ham, f"dari {n_disp} esai", COLORS["Hamilton"]),
             ("Rata-rata keyakinan", f"{res_disputed['Keyakinan (%)'].mean():.1f}%",
-             f"model {best}", INK),
-            ("Dua model sepakat", f"{agree}/{n_disp}", f"cek silang {other}", "#facc15"),
+             f"model {best}", MAHOGANY),
+            ("Dua model sepakat", f"{agree}/{n_disp}", f"cek silang {other}", CRIMSON),
         ]
     )
 
@@ -498,7 +651,7 @@ with tab3:
             go.Pie(
                 labels=LABELS, values=[disp_ham, disp_mad], hole=0.62, sort=False,
                 marker=dict(colors=[COLORS[label] for label in LABELS],
-                            line=dict(color="white", width=3)),
+                            line=dict(color=CARD, width=3)),
                 text=[str(v) if v else "" for v in (disp_ham, disp_mad)],
                 textinfo="text", textfont_size=20,
             )
@@ -556,7 +709,7 @@ with tab4:
     with left:
         preset = st.selectbox("Pilih contoh teks cepat", list(PRESETS))
         user_input = st.text_area(
-            "Teks bahasa Inggris", value=PRESETS[preset], height=230, key=f"text_{preset}"
+            "Teks bahasa Inggris", value=PRESETS[preset], height=200, key=f"text_{preset}"
         )
         run = st.button("🔍 Pindai gaya bahasa", type="primary", width="stretch")
 
@@ -582,25 +735,36 @@ with tab4:
                         value=p_mad,
                         number=dict(suffix="%", font=dict(size=40)),
                         title=dict(text=f"Lebih mirip <b>{label.upper()}</b>",
-                                   font=dict(size=24, color=COLORS[label])),
+                                   font=dict(family=SERIF, size=24, color=COLORS[label])),
                         gauge=dict(
                             axis=dict(range=[0, 100], tickvals=[0, 50, 100],
                                       ticktext=["Hamilton", "50", "Madison"]),
                             bar=dict(color=INK, thickness=0.22),
-                            steps=[dict(range=[0, 50], color="#93c5fd"),
-                                   dict(range=[50, 100], color="#fdba74")],
+                            bordercolor=GOLD, borderwidth=2,
+                            steps=[dict(range=[0, 50], color="#AFC0D6"),
+                                   dict(range=[50, 100], color="#E0B49C")],
                         ),
                     )
                 )
-                fig.update_layout(height=250, margin=dict(t=70, b=10, l=60, r=60),
-                                  paper_bgcolor="#ffffff", font=dict(color=INK))
+                fig.update_layout(height=220, margin=dict(t=70, b=10, l=60, r=60),
+                                  paper_bgcolor="rgba(0,0,0,0)",
+                                  font=dict(family=TYPEWRITER, color=INK))
                 show(fig)
+                status = "CONFIRMED" if len(tokens) >= 500 else "PRELIMINARY"
+                note = f"INDIKASI: {label.upper()}"
+                st.markdown(
+                    '<div class="sealrow">'
+                    + svg_img(seal_svg(label[0]), f"Segel lilin {label}")
+                    + svg_img(stamp_svg(status, note, CRIMSON), f"Stempel {status}")
+                    + "</div>",
+                    unsafe_allow_html=True,
+                )
                 st.caption(
                     f"Angka = probabilitas Madison. Hamilton {100 - p_mad:.1f}% • "
                     f"Madison {p_mad:.1f}% • {len(tokens)} kata, {matched} di antaranya kata tugas."
                 )
                 if (p_mad > 50) != (label == "Madison"):
-                    st.caption("Label SVM dan probabilitasnya berbeda arah: kasus di garis batas.")
+                    st.caption("Label model dan probabilitasnya berbeda arah: kasus di garis batas.")
                 if len(tokens) < 500:
                     st.warning("Teks pendek: hasil hanya ilustrasi, angkanya mudah berubah.")
 
