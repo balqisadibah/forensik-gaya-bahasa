@@ -773,16 +773,48 @@ with tab4:
                 if len(tokens) < 500:
                     st.warning("Teks pendek: hasil hanya ilustrasi, angkanya mudah berubah.")
 
-                top = sample.iloc[0].sort_values(ascending=False).head(8).index.tolist()
-                means = known.groupby("author")[top].mean()
-                fig = go.Figure()
-                fig.add_bar(name="Teks Input", x=top, y=sample[top].iloc[0], marker_color=INK)
-                for name in LABELS:
-                    fig.add_bar(name=name, x=top, y=means.loc[name], marker_color=COLORS[name])
-                fig.update_layout(barmode="group")
-                style_fig(fig, 290, "Perbandingan Frekuensi Kata Tugas:<br>"
-                                    "Teks Input vs Rata-Rata Penulis")
-                fig.update_layout(height=310, margin=dict(t=110), title_y=0.94, title_yanchor="top")
+                # Kontribusi tiap kata pada SVM linear = bobot x nilai terstandar.
+                # Positif mendorong ke Madison, negatif ke Hamilton.
+                scaler, svm = [step for _, step in M["final"]["SVM Linear"].steps]
+                contrib = pd.Series(
+                    svm.coef_[0] * scaler.transform(sample)[0], index=feature_cols
+                )
+                key_words = contrib.abs().sort_values(ascending=False).head(8).index
+                key = contrib[key_words]
+                counts = [tokens.count(w.lower()) for w in key_words]
+                fig = go.Figure(
+                    go.Bar(
+                        x=key.values,
+                        y=[f"{w} ({n}×)" for w, n in zip(key_words, counts)],
+                        orientation="h",
+                        marker_color=[
+                            COLORS["Madison"] if v > 0 else COLORS["Hamilton"] for v in key
+                        ],
+                        hovertemplate="%{y}: %{x:.2f}<extra></extra>",
+                    )
+                )
+                limit = float(key.abs().max()) * 1.15 or 1.0
+                fig.update_xaxes(range=[-limit, limit], title="◀ ke Hamilton  |  ke Madison ▶")
+                fig.update_yaxes(autorange="reversed")
+                style_fig(fig, 370, "Kata Paling Memengaruhi Keputusan:<br>Bobot SVM Linear")
+                fig.update_layout(margin=dict(t=90), title_y=0.95, title_yanchor="top")
                 show(fig)
+                st.caption(
+                    "Angka dalam kurung = jumlah kemunculan di teks. Kata yang tidak muncul (0×) "
+                    "juga bisa berpengaruh. Hanya 8 dari seluruh kata tugas yang ditampilkan."
+                )
+
+                with st.expander("📊 Lihat perbandingan frekuensi kata"):
+                    top = sample.iloc[0].sort_values(ascending=False).head(8).index.tolist()
+                    means = known.groupby("author")[top].mean()
+                    fig = go.Figure()
+                    fig.add_bar(name="Teks Input", x=top, y=sample[top].iloc[0], marker_color=INK)
+                    for name in LABELS:
+                        fig.add_bar(name=name, x=top, y=means.loc[name], marker_color=COLORS[name])
+                    fig.update_layout(barmode="group")
+                    style_fig(fig, 290, "Perbandingan Frekuensi Kata Tugas:<br>"
+                                        "Teks Input vs Rata-Rata Penulis")
+                    fig.update_layout(height=310, margin=dict(t=110), title_y=0.94, title_yanchor="top")
+                    show(fig)
         else:
             st.info("👈 Pilih contoh, lalu klik **Pindai gaya bahasa**.")
