@@ -1,6 +1,6 @@
-"""Forensik Gaya Bahasa (Authorship Attribution) - The Federalist Papers
+"""Fundamental Sains Data - dashboard authorship attribution The Federalist Papers.
 
-Aplikasi Machine Learning berbasis Python untuk klasifikasi penulis dokumen.
+Jalankan:  streamlit run app.py   (fedPapers85.csv satu folder dengan app.py)
 """
 
 import base64
@@ -32,7 +32,7 @@ warnings.filterwarnings("ignore", category=FutureWarning, module="sklearn")
 # KONFIGURASI & WARNA
 # ============================================================
 st.set_page_config(
-    page_title="221B Baker Street | Forensik Gaya Bahasa",
+    page_title="Forensik Gaya Bahasa | Fundamental Sains Data",
     page_icon="🕵️",
     layout="wide",
     initial_sidebar_state="collapsed",
@@ -145,46 +145,32 @@ def svg_img(svg, alt):
     return f'<img alt="{alt}" src="data:image/svg+xml;base64,{data}">'
 
 
-HOLMES_SVG = """
+MANUSCRIPT_SVG = """
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 300 240">
-  <circle cx="135" cy="112" r="106" fill="#B48A3E" opacity="0.28"/>
-  <circle cx="135" cy="112" r="106" fill="none" stroke="#E5C579" stroke-width="3"/>
-  <circle cx="135" cy="112" r="97" fill="none" stroke="#E5C579" stroke-width="1"/>
-  <g fill="#F3E6C4">
-    <!-- mantel Inverness -->
-    <path d="M38 236 C44 196 70 176 103 166 L112 150 L160 158 L158 172
-             C190 180 214 200 222 236 Z"/>
-    <!-- kepala menghadap kanan: dahi, hidung, bibir, dagu -->
-    <path d="M100 82 L174 80 C176 90 175 96 178 101 L196 125 C197 129 192 131 182 131
-             L181 138 L175 141 L180 146 L174 150 C178 162 170 169 160 168
-             L134 164 L128 178 L102 170 C106 150 96 138 92 122 C88 104 92 90 100 82 Z"/>
-    <!-- topi deerstalker: kubah, lidah depan dan belakang, pita atas -->
-    <path d="M88 90 C88 44 118 30 142 31 C172 32 184 56 182 84 Z"/>
-    <path d="M176 70 C196 72 212 82 220 94 C204 92 190 90 178 86 Z"/>
-    <path d="M94 72 C76 78 64 92 58 108 C72 100 84 96 96 93 Z"/>
-    <path d="M140 32 C128 14 112 18 116 28 C120 36 134 34 140 32
-             C148 14 166 16 163 27 C160 35 148 34 140 32 Z"/>
+  <circle cx="145" cy="120" r="112" fill="#B48A3E" opacity="0.25"/>
+  <circle cx="145" cy="120" r="112" fill="none" stroke="#E5C579" stroke-width="3"/>
+  <!-- naskah -->
+  <g transform="rotate(-7 130 125)">
+    <rect x="66" y="38" width="128" height="168" rx="4" fill="#F3E6C4"
+          stroke="#B48A3E" stroke-width="4"/>
+    <path d="M96 58 H164" stroke="#2C1E16" stroke-width="6" stroke-linecap="round"/>
+    <path d="M82 80 H178 M82 96 H170 M82 112 H178 M82 128 H158
+             M82 144 H176 M82 160 H166 M82 176 H134" stroke="#6b5240"
+          stroke-width="4" stroke-linecap="round"/>
   </g>
-  <g fill="none" stroke="#2C1E16" stroke-width="3" stroke-linecap="round">
-    <path d="M89 90 C116 80 150 78 182 84"/>
-    <path d="M140 32 C134 46 132 62 134 80"/>
-    <path d="M110 86 L106 126 C114 134 126 130 128 120 L130 82"/>
-    <path d="M165 108 L175 107"/>
-    <path d="M104 170 L140 188 L158 172"/>
-    <path d="M140 188 L134 236"/>
-  </g>
-  <!-- pipa calabash -->
-  <path d="M176 144 C196 148 196 176 214 178 C224 179 230 172 230 162" fill="none"
-        stroke="#B48A3E" stroke-width="8" stroke-linecap="round"/>
-  <path d="M219 146 L243 146 L239 166 C236 172 226 172 223 166 Z" fill="#B48A3E"/>
-  <path d="M231 138 C222 126 242 120 232 106 C226 96 238 90 240 82" fill="none"
-        stroke="#F3E6C4" stroke-width="2.5" stroke-linecap="round" opacity="0.65"/>
+  <!-- pena bulu -->
+  <path d="M188 150 C190 98 220 48 278 14 C276 62 252 108 206 128 Z"
+        fill="#FBF7EE" stroke="#B48A3E" stroke-width="3"/>
+  <path d="M170 196 C192 138 224 82 272 22" fill="none" stroke="#8B1E1E"
+        stroke-width="4" stroke-linecap="round"/>
+  <path d="M208 108 L231 101 M222 85 L247 76 M239 62 L261 51" stroke="#B48A3E"
+        stroke-width="2" stroke-linecap="round"/>
   <!-- kaca pembesar -->
-  <circle cx="252" cy="198" r="24" fill="#FBF7EE" fill-opacity="0.18"
-          stroke="#E5C579" stroke-width="7"/>
-  <path d="M236 217 L214 236" stroke="#E5C579" stroke-width="10" stroke-linecap="round"/>
-  <path d="M242 188 C246 182 254 181 258 183" fill="none" stroke="#FBF7EE"
-        stroke-width="3" stroke-linecap="round"/>
+  <circle cx="112" cy="150" r="39" fill="#FBF7EE" fill-opacity="0.25"
+          stroke="#E5C579" stroke-width="9"/>
+  <path d="M84 179 L48 217" stroke="#E5C579" stroke-width="14" stroke-linecap="round"/>
+  <path d="M90 136 C96 123 111 118 123 123" fill="none" stroke="#FFFFFF"
+        stroke-width="4" stroke-linecap="round"/>
 </svg>
 """
 
@@ -412,10 +398,11 @@ disp_ham = int((disp_pred == "Hamilton").sum())
 # ============================================================
 st.markdown(
     '<div class="hero"><div>'
-    f'<div class="file">CASE FILE NO. {len(df)} • 221B BAKER STREET</div>'
-    '<div class="title">The Adventure of the Anonymous Author</div>'
-    '<div class="sub">The Federalist Papers: siapa penulis asli esai tanpa nama?</div></div>'
-    f'{svg_img(HOLMES_SVG, "Siluet detektif bertopi deerstalker dengan pipa dan kaca pembesar")}'
+    '<div class="file">FUNDAMENTAL SAINS DATA • FORENSIC STYLOMETRY</div>'
+    '<div class="title">Forensik Gaya Bahasa (Authorship Attribution)</div>'
+    '<div class="sub">Klasifikasi Penulis Dokumen Anonim The Federalist Papers '
+    'Berbasis Frekuensi Function Words</div></div>'
+    f'{svg_img(MANUSCRIPT_SVG, "Naskah kuno dengan pena bulu dan kaca pembesar")}'
     "</div>",
     unsafe_allow_html=True,
 )
@@ -438,11 +425,11 @@ with tab1:
     )
     cards(
         [
-            (f"Dossier No. {len(df)}", len(df), "total berkas esai", MAHOGANY),
-            ("Suspect A: Hamilton", n_ham, "esai berlabel", COLORS["Hamilton"]),
-            ("Suspect B: Madison", n_mad, "esai berlabel", COLORS["Madison"]),
-            ("Mystery Files", n_disp, "esai sengketa", COLORS[DISPUTED]),
-            ("Fingerprints", len(feature_cols), "kata tugas", CRIMSON),
+            ("Total Korpus", len(df), "total berkas esai", MAHOGANY),
+            ("Kelas A: Hamilton", n_ham, "esai berlabel", COLORS["Hamilton"]),
+            ("Kelas B: Madison", n_mad, "esai berlabel", COLORS["Madison"]),
+            ("Data Sengketa", n_disp, "esai sengketa", COLORS[DISPUTED]),
+            ("Ekstraksi Fitur", len(feature_cols), "kata tugas", CRIMSON),
         ]
     )
 
@@ -613,7 +600,7 @@ with tab3:
             "jadi hasil Hamilton perlu dibahas sebagai perbedaan."
         )
     if disp_ham == 0:
-        stamp = stamp_svg("CASE SOLVED", f"{disp_mad}/{n_disp} MADISON", CRIMSON)
+        stamp = stamp_svg("TERIDENTIFIKASI", f"{disp_mad}/{n_disp} MADISON", CRIMSON)
     else:
         stamp = stamp_svg("PERLU DITINJAU", f"{disp_mad} MADISON / {disp_ham} HAMILTON", CRIMSON)
     seal = svg_img(seal_svg("M" if disp_mad >= disp_ham else "H"), "Segel lilin")
@@ -750,7 +737,7 @@ with tab4:
                                   paper_bgcolor="rgba(0,0,0,0)",
                                   font=dict(family=TYPEWRITER, color=INK))
                 show(fig)
-                status = "CONFIRMED" if len(tokens) >= 500 else "PRELIMINARY"
+                status = "CONFIRMED" if len(tokens) >= 500 else "PREDIKSI MODEL"
                 note = f"INDIKASI: {label.upper()}"
                 st.markdown(
                     '<div class="sealrow">'
