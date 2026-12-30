@@ -782,7 +782,7 @@ with tab4:
                 fig.update_layout(barmode="group")
                 style_fig(fig, 290, "Perbandingan Frekuensi Kata Tugas:<br>"
                                     "Teks Input vs Rata-Rata Penulis")
-                fig.update_layout(height=305, margin=dict(t=110), title_y=0.95)
+                fig.update_layout(height=310, margin=dict(t=110), title_y=0.94, title_yanchor="top")
                 show(fig)
         else:
             st.info("👈 Pilih contoh, lalu klik **Pindai gaya bahasa**.")
