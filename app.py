@@ -356,7 +356,9 @@ def detect_scale(known, feature_cols):
     Asumsi: 70 kata tugas mencakup kira-kira separuh dari seluruh kata dalam teks.
     """
     median_sum = float(known[feature_cols].sum(axis=1).median())
-    return 10 ** int(round(np.log10(max(median_sum, 1e-9) / 0.5)))
+    ratio = max(median_sum, 1e-9) / 0.5
+    power = 10 ** int(round(np.log10(ratio)))
+    return power if 0.75 <= ratio / power <= 1.25 else ratio
 
 
 if not DATA_PATH.exists():
@@ -662,25 +664,43 @@ with tab3:
         )
 
 # ==================== TAB 4 ====================
-# Contoh tiruan yang ditulis untuk demo, BUKAN kutipan asli The Federalist
+# Kutipan The Federalist (1787, domain publik). Kedua esai ini termasuk data latih.
 PRESETS = {
-    "Contoh A: gaya mirip Hamilton": (
-        "There is no principle upon which the safety of the union can more properly "
-        "depend than upon the vigor of its government. It would be in vain to expect "
-        "that the states would consent to every measure which the common interest "
-        "may require. There are causes, to which we have already adverted, that would "
-        "incline them to prefer their own advantage to that of the whole. An "
-        "authority which is to provide for the public defence ought to be equal to "
-        "the object, and there can be no limitation of it upon any sound principle."
+    "Contoh A: Federalist No. 1 (Hamilton)": (
+        "After an unequivocal experience of the inefficacy of the subsisting federal "
+        "government, you are called upon to deliberate on a new Constitution for the "
+        "United States of America. The subject speaks its own importance; comprehending "
+        "in its consequences nothing less than the existence of the UNION, the safety "
+        "and welfare of the parts of which it is composed, the fate of an empire in many "
+        "respects the most interesting in the world. It has been frequently remarked "
+        "that it seems to have been reserved to the people of this country, by their "
+        "conduct and example, to decide the important question, whether societies of men "
+        "are really capable or not of establishing good government from reflection and "
+        "choice, or whether they are forever destined to depend for their political "
+        "constitutions on accident and force. If there be any truth in the remark, the "
+        "crisis at which we are arrived may with propriety be regarded as the era in "
+        "which that decision is to be made; and a wrong election of the part we shall "
+        "act may, in this view, deserve to be considered as the general misfortune of "
+        "mankind."
     ),
-    "Contoh B: gaya mirip Madison": (
-        "On the other hand, the powers delegated by the proposed Constitution are few "
-        "and defined. Those which are to remain in the state governments are numerous "
-        "and indefinite. The former will be exercised principally on external "
-        "objects, as war, peace, and foreign commerce, and also on the means by which "
-        "the several states may be protected. The liberty of the people is secured by "
-        "the division of power, and by the dependence of each department on the "
-        "people, and not by the good will of those who govern."
+    "Contoh B: Federalist No. 10 (Madison)": (
+        "There are two methods of curing the mischiefs of faction: the one, by removing "
+        "its causes; the other, by controlling its effects. There are again two methods "
+        "of removing the causes of faction: the one, by destroying the liberty which is "
+        "essential to its existence; the other, by giving to every citizen the same "
+        "opinions, the same passions, and the same interests. It could never be more "
+        "truly said than of the first remedy, that it was worse than the disease. "
+        "Liberty is to faction what air is to fire, an aliment without which it "
+        "instantly expires. But it could not be less folly to abolish liberty, which is "
+        "essential to political life, because it nourishes faction, than it would be to "
+        "wish the annihilation of air, which is essential to animal life, because it "
+        "imparts to fire its destructive agency. The second expedient is as "
+        "impracticable as the first would be unwise. As long as the reason of man "
+        "continues fallible, and he is at liberty to exercise it, different opinions "
+        "will be formed. As long as the connection subsists between his reason and his "
+        "self-love, his opinions and his passions will have a reciprocal influence on "
+        "each other; and the former will be objects to which the latter will attach "
+        "themselves."
     ),
     "Tulis / tempel teks sendiri": "",
 }
@@ -713,23 +733,23 @@ with tab4:
                 scale = detect_scale(known, feature_cols)
                 freqs = [tokens.count(f.lower()) / len(tokens) * scale for f in feature_cols]
                 sample = pd.DataFrame([freqs], columns=feature_cols)
-                pred, prob = predict_table(best_model, sample)
-                label, p_mad = pred[0], prob[0, 1] * 100
+                # Uji live memakai SVM Linear: probabilitas Naive Bayes cenderung ekstrem
+                _, prob = predict_table(M["final"]["SVM Linear"], sample)
+                winner = int(np.argmax(prob[0]))
+                label, confidence = LABELS[winner], prob[0, winner] * 100
 
                 fig = go.Figure(
                     go.Indicator(
                         mode="gauge+number",
-                        value=p_mad,
-                        number=dict(suffix="%", font=dict(size=40)),
-                        title=dict(text=f"Lebih mirip <b>{label.upper()}</b>",
-                                   font=dict(family=SERIF, size=24, color=COLORS[label])),
+                        value=confidence,
+                        number=dict(suffix="%", valueformat=".1f", font=dict(size=40)),
+                        title=dict(text=f"Mirip Gaya <b>{label.upper()}</b> ({confidence:.1f}%)",
+                                   font=dict(family=SERIF, size=22, color=COLORS[label])),
                         gauge=dict(
-                            axis=dict(range=[0, 100], tickvals=[0, 50, 100],
-                                      ticktext=["Hamilton", "50", "Madison"]),
-                            bar=dict(color=INK, thickness=0.22),
+                            axis=dict(range=[0, 100], tickvals=[0, 25, 50, 75, 100]),
+                            bar=dict(color=COLORS[label], thickness=0.75),
+                            bgcolor=PARCHMENT_DARK,
                             bordercolor=GOLD, borderwidth=2,
-                            steps=[dict(range=[0, 50], color="#AFC0D6"),
-                                   dict(range=[50, 100], color="#E0B49C")],
                         ),
                     )
                 )
@@ -747,21 +767,22 @@ with tab4:
                     unsafe_allow_html=True,
                 )
                 st.caption(
-                    f"Angka = probabilitas Madison. Hamilton {100 - p_mad:.1f}% • "
-                    f"Madison {p_mad:.1f}% • {len(tokens)} kata, {matched} di antaranya kata tugas."
+                    f"SVM Linear • Hamilton {prob[0, 0]:.1%} • Madison {prob[0, 1]:.1%} • "
+                    f"{len(tokens)} kata, {matched} di antaranya kata tugas."
                 )
-                if (p_mad > 50) != (label == "Madison"):
-                    st.caption("Label model dan probabilitasnya berbeda arah: kasus di garis batas.")
                 if len(tokens) < 500:
                     st.warning("Teks pendek: hasil hanya ilustrasi, angkanya mudah berubah.")
 
                 top = sample.iloc[0].sort_values(ascending=False).head(8).index.tolist()
                 means = known.groupby("author")[top].mean()
                 fig = go.Figure()
-                fig.add_bar(name="Teks Anda", x=top, y=sample[top].iloc[0], marker_color=INK)
+                fig.add_bar(name="Teks Input", x=top, y=sample[top].iloc[0], marker_color=INK)
                 for name in LABELS:
                     fig.add_bar(name=name, x=top, y=means.loc[name], marker_color=COLORS[name])
                 fig.update_layout(barmode="group")
-                show(style_fig(fig, 250, "Kata dominan: Anda vs para tersangka"))
+                style_fig(fig, 290, "Perbandingan Frekuensi Kata Tugas:<br>"
+                                    "Teks Input vs Rata-Rata Penulis")
+                fig.update_layout(height=305, margin=dict(t=110), title_y=0.95)
+                show(fig)
         else:
             st.info("👈 Pilih contoh, lalu klik **Pindai gaya bahasa**.")
